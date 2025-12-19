@@ -1,0 +1,1024 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Rotator - Production Line</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        'amazon': ['"Amazon Ember"', 'Inter', 'sans-serif'], 
+                        'poppins': ['Poppins', 'sans-serif'], 
+                    },
+                },
+            },
+        };
+    </script>
+    
+    <style>
+        /* Base app styles */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+             background-color: #F7FAFC; /* bg-gray-50 */
+        }
+
+        /* Helper for view switching */
+        .view { display: none; }
+        .view.active { display: block; }
+        
+        /* Shadows */
+        .card-shadow {
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+        }
+        .card-shadow-lg {
+             box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.07), 0 4px 6px -4px rgb(0 0 0 / 0.07);
+        }
+
+        /* Station button transition */
+        .station-button {
+            transition: all 150ms cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        /* Walker mode tap area */
+        #walker-tap-area {
+            -webkit-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+        
+        /* Station button selected states */
+         .station-button.selected-nonop {
+             background-color: #EF4444 !important; /* bg-red-500 */
+             color: white !important;
+             border-color: #DC2626 !important; /* red-600 */
+        }
+         .station-button.selected-fixed {
+             background-color: #10B981 !important; /* bg-green-500 */
+             color: white !important;
+             border-color: #059669 !important; /* green-600 */
+         }
+
+        /* --- PRINT STYLES - ALL FIXES INCLUDED --- */
+        @media print {
+          @page {
+            size: Letter;
+            /* FIX APPLIED: 
+              Removed 'margin-top: 25mm !important;' which was forcing
+              all pages, including Normal View, to have a large top margin.
+              A reasonable default is now used. The conditional margin for
+              Expanded View is handled by a separate rule below.
+            */
+            margin-top: 10mm; 
+            margin-left: 10mm;
+            margin-right: 10mm;
+            margin-bottom: 3mm;
+          }
+
+          body {
+            background: white !important;
+            color: black !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+            font-family: 'Inter', sans-serif !important;
+            margin: 0 !important; /* <-- FIX APPLIED */
+            /* REMOVED: zoom: 0.94; <-- No longer global */
+          }
+
+          /* FIX: Hide all non-print elements
+            Added 'script' to this list to prevent JS
+            code from leaking onto the printout.
+          */
+          .no-print,
+          body > header,
+          nav, 
+          #app-container button:not(.print-filter-toggle),
+          .app-controls, 
+          #config-view,
+          #walker-view,
+          #schedule-view > header.no-print,
+          #print-controls,
+          script /* <-- FIX: Hides script text */
+           {
+            display: none !important;
+          }
+          
+          /* Explicitly hide Schedule view header buttons */
+           #back-to-config-button, #walker-mode-button, #print-button { 
+               display: none !important; 
+            }
+
+          /* Make print area visible and take up full space */
+           #schedule-print-area, #schedule-print-area * {
+               visibility: visible !important;
+           }
+           #schedule-print-area {
+                position: static !important;
+                width: 100% !important;
+                height: auto !important;
+                padding: 0 !important;
+                margin: 0 auto !important; 
+           }
+           
+             /* Print Header - Smaller */
+             #schedule-print-area > header { 
+                display: flex !important; 
+                flex-direction: column !important; 
+                align-items: center !important; 
+                /* REDUCED: Was 4mm */
+                margin-bottom: 2mm !important; 
+                /* REDUCED: Was 2mm */
+                padding-bottom: 1mm !important; 
+                border-bottom: 2px solid #CBD5E0 !important;
+                visibility: visible !important;
+                page-break-after: avoid !important;
+             }
+              /* Only show the first header */
+              #schedule-print-area > header:not(:first-of-type) { 
+                  display: none !important;
+               } 
+             #schedule-print-area > header h1 { 
+                 /* REDUCED: Was 20pt */
+                 font-size: 18pt !important; 
+                 color: #2563EB !important;
+                 font-weight: 800 !important; 
+                 visibility: visible !important; 
+                 font-family: 'Poppins', sans-serif !important; 
+            }
+             #schedule-print-area > header p { 
+                 font-size: 11pt !important; /* Smaller */
+                 color: #718096 !important;
+                 visibility: visible !important;
+                 margin-top: 4px !important; 
+            }
+            
+            /* Info boxes (NonOp/Accom) - Generic style */
+            div[class*="bg-red-50"],
+            div[class*="bg-green-50"] {
+                background: #f7f7f7 !important;
+                color: #222 !important;
+                border-bottom: 1px dashed #bbb !important;
+                font-size: 9pt !important;
+                padding: 5px 10px !important;
+                margin: 0 !important;
+                text-align: left !important;
+                font-style: normal !important;
+                visibility: visible !important;
+                width: 100% !important;
+                box-sizing: border-box !important;
+            }
+             div[class*="bg-red-50"] strong,
+             div[class*="bg-green-50"] strong {
+                 font-weight: 600 !important;
+                 visibility: visible !important;
+             }
+
+
+            /* --- 1. NORMAL MODE (Ex View OFF) --- */
+            
+            /* FIX: Normal view top spacing fix */
+            #schedule-print-area:not(.print-layout-paginated) {
+                margin-top: 0 !important;
+                padding-top: 0 !important;
+                /* REMOVED: transform: scale(0.94); 
+                   This was shrinking the content but not the layout box, 
+                   which is why it failed and broke the page.
+                */
+                /* REMOVED: transform-origin: top; */
+            }
+            
+            #schedule-print-area:not(.print-layout-paginated) > header {
+                margin-top: 0 !important;
+                padding-top: 0 !important;
+            }
+
+            /* === SECTION 1 REPLACED === */
+            /* Default: Compact 2-column grid */
+            #schedule-print-area:not(.print-layout-paginated) #schedule-output-grid {
+                display: grid !important;
+                grid-template-columns: repeat(2, 1fr) !important;
+                /* INCREASED: Was 2mm, adding space back between rows */
+                gap: 3mm !important; /* <-- FIX: Reduced gap slightly to prevent page overflow */
+                margin: 0 auto !important; 
+                page-break-before: avoid !important; /* FIX: Keep grid with header */
+                page-break-after: avoid !important; /* Prevent continuation to second page */
+                max-height: calc(100vh - 40mm) !important; /* Constrain to viewport height minus margins */
+                overflow: hidden !important; /* Hide any overflow instead of creating new page */
+            }
+            /* === END SECTION 1 === */
+            
+            /* === SECTION 2 REPLACED === */
+            #schedule-print-area:not(.print-layout-paginated) .print-card {
+                box-shadow: none !important;
+                border: 1px solid #E2E8F0 !important;
+                background: #fff !important; color: #000 !important;
+                page-break-inside: avoid !important;
+                page-break-after: avoid !important; /* Prevent page breaks after cards */
+                margin: 0 !important;
+                display: flex !important; flex-direction: column !important;
+                border-radius: 0.75rem !important;
+                width: 100% !important;
+                height: auto !important;
+                padding: 0 !important;
+                overflow: hidden !important;
+            }
+            /* === END SECTION 2 === */
+            
+            /* Card Title: Compact */
+            #schedule-print-area:not(.print-layout-paginated) .print-title { 
+                background: #EBF8FF !important;
+                color: #2B6CB0 !important;
+                font-weight: 700 !important;
+                /* REDUCED: Was 16pt */
+                font-size: 14pt !important;
+                border-bottom: 1px solid #BEE3F8 !important;
+                padding: 0.25rem 1rem !important;
+                text-align: center !important;
+                font-family: 'Poppins', sans-serif !important;
+            }
+            /* Card Grid: Compact 3-col */
+            #schedule-print-area:not(.print-layout-paginated) .print-card > div.grid { 
+                display: grid !important;
+                grid-template-columns: repeat(3, 1fr) !important;
+                /* REDUCED: Was 6px */
+                gap: 3px !important; /* <-- FIX: Further reduced from 4px */
+                /* REDUCED: Was 0.5rem (8px) */
+                padding: 0.2rem !important; /* <-- FIX: Further reduced from 0.25rem */
+                flex-grow: 1 !important;
+            }
+            /* Pair Box: Compact */
+            #schedule-print-area:not(.print-layout-paginated) .print-pair { 
+                 border: 1px solid #E2E8F0 !important;
+                 background: #F7FAFC !important;
+                 color: #4A5568 !important;
+                 /* REDUCED: Was 11pt */
+                 font-size: 10pt !important;
+                 font-weight: 600 !important;
+                 /* REDUCED: Was 0.5rem 0.75rem */
+                 padding: 0.25rem 0.5rem !important;
+                 border-radius: 0.375rem !important;
+                 display: flex !important;
+                 align-items: center !important;
+                 justify-content: center !important;
+                 text-align: center !important;
+                 font-family: monospace;
+                 line-height: 1.2 !important;
+                 /* REDUCED: Was 40px */
+                 min-height: 36px !important;
+            }
+
+
+          /* --- 2. EX VIEW MODE (Ex View ON) --- */
+          /* Class toggled by JS on parent */
+          #schedule-print-area.print-layout-paginated #schedule-output-grid {
+            display: block !important; 
+            width: 100% !important;
+            box-sizing: border-box !important;
+            grid-template-columns: initial !important;
+            gap: initial !important;
+          }
+          
+          /* Hide main print header in Ex View */
+          #schedule-print-area.print-layout-paginated > header {
+            display: none !important;
+          }
+            
+          /* Expanded View Card */
+          #schedule-print-area.print-layout-paginated .print-card {
+            width: 100% !important;
+            height: auto !important;
+            /* === FIX 2: REMOVED min-height: 90% ===
+              This was causing the card + padding to overflow the page.
+              Setting to 'auto' lets the content define the height.
+            */
+            min-height: auto !important; 
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: flex-start !important;
+            align-items: stretch !important;
+            border: 2px solid #4A5568 !important;
+            border-radius: 0.75rem !important;
+            background: #fff !important;
+            
+            padding: 8mm !important;
+            overflow: hidden !important;
+          }
+           /* Don't page-break before the first card */
+           #schedule-print-area.print-layout-paginated .print-card:first-of-type {
+                /* === FIX 1a: REMOVED PADDING-TOP === */
+                /* padding-top: 25mm !important; */
+                margin-top: 0 !important; /* Ensure no margin is added */
+                page-break-before: avoid !important;
+           }
+           
+           
+           /* FIX: This rule now ONLY handles the page break for subsequent pages */
+           #schedule-print-area.print-layout-paginated .print-card:not(:first-of-type) {
+                /* === FIX 1b: REMOVED PADDING-TOP === */
+                /* padding-top: 25mm !important; */
+                margin-top: 0 !important; /* Ensure no margin is added */
+                page-break-before: always !important; 
+           }
+           
+           /* === ADD THIS NEW SECTION for the spacer element === */
+           .print-spacer {
+             display: none !important; /* Hide by default */
+             width: 100%;
+             height: 0;
+             flex-shrink: 0;
+           }
+           /* Show and size the spacer ONLY in paginated print view */
+           #schedule-print-area.print-layout-paginated .print-spacer {
+                display: block !important;
+                /* 15mm spacer + 10mm @page margin = 25mm total space */
+                height: 15mm !important;
+           }
+           /* === END NEW SECTION === */
+           
+           
+           /* Card Title: Ex View */
+          #schedule-print-area.print-layout-paginated .print-title {
+            font-size: 20pt !important;
+            font-weight: 700 !important;
+            text-align: center !important;
+            margin-bottom: 6mm !important; 
+            width: 100% !important; 
+            padding: 8px 0 !important;
+             background: #EBF8FF !important;
+             color: #2B6CB0 !important;
+             border-bottom: 2px solid #BEE3F8 !important;
+             border-radius: 0.375rem 0.375rem 0 0;
+             flex-shrink: 0; 
+             font-family: 'Poppins', sans-serif !important; 
+          }
+
+          /* Date style for Ex View card title */
+          #schedule-print-area.print-layout-paginated .print-title-date {
+            display: block !important;
+            font-size: 12pt !important;
+            font-weight: 500 !important;
+            color: #718096 !important;
+            font-family: 'Inter', sans-serif !important;
+            margin-top: 4px;
+          }
+
+          /* Info boxes: Ex View */
+          #schedule-print-area.print-layout-paginated div[class*="bg-red-50"],
+          #schedule-print-area.print-layout-paginated div[class*="bg-green-50"] {
+            font-size: 11pt !important;
+            margin-bottom: 4mm !important; 
+            padding: 8px 12px !important; 
+            border-radius: 0.375rem;
+             border-bottom: 1px dashed #bbb !important;
+             flex-shrink: 0; 
+          }
+
+          /* Card Grid: Ex View 3-col */
+          #schedule-print-area.print-layout-paginated .print-card > div.grid {
+            display: grid !important;       
+            grid-template-columns: repeat(3, 1fr) !important;
+            align-items: stretch !important; 
+            justify-items: stretch !important; 
+            width: 100% !important;
+            flex-grow: 1 !important;
+            padding: 0 !important; 
+            gap: 6mm !important;
+          }
+
+          /* Pair Box: Ex View */
+          #schedule-print-area.print-layout-paginated .print-pair {
+            font-size: 28pt !important;
+            font-weight: 700 !important;
+            text-align: center !important;
+            line-height: 1.1 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: 100% !important;
+            height: 100% !important;
+            min-height: 30mm !important;
+            margin: 0 !important;
+            page-break-inside: avoid !important;
+            border: 2px solid #A0AEC0 !important;
+            background: #F7FAFC !important;
+            padding: 10px 5px !important;
+            border-radius: 0.75rem !important;
+            font-family: "Poppins", sans-serif !important; 
+            overflow-wrap: break-word;
+          }
+
+
+          /* --- WATERMARK (Logo) --- */
+          .watermark {
+            position: fixed !important; 
+            left: 50% !important;
+            transform: translateX(-50%) !important; 
+            right: auto !important; 
+            /* === FIX: Move watermark up slightly to prevent blank page === */
+            bottom: 1mm !important; /* <-- Was 0mm */
+            font-size: 10px !important; 
+            color: #000 !important;
+            font-weight: 600 !important;
+            text-transform: lowercase !important;
+            letter-spacing: 0.5px !important;
+            pointer-events: none !important;
+            display: flex !important;
+            flex-direction: row !important; 
+            align-items: center !important; 
+            justify-content: center !important;
+             visibility: visible !important; 
+             z-index: 1000 !important;
+             background: none !important;
+             opacity: 1 !important; /* FIX: Set to fully solid */
+          }
+          .watermark img.amazon-logo {
+            width: 150px !important;
+            height: auto !important;
+            opacity: 1 !important; 
+             visibility: visible !important; 
+          }
+           
+           /* === FIX: REMOVED this conflicting rule === */
+           /*
+           #schedule-print-area:not(.print-layout-paginated) ~ .watermark.print-only {
+                display: none !important;
+           }
+           */
+           
+           .watermark.print-only {
+                display: flex !important; 
+                visibility: visible !important;
+            }
+        }
+        /* Class to show watermark only on print (base rule) */
+        .print-only {
+           display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-900 antialiased">
+
+    
+<div id="app-container" class="max-w-7xl mx-auto p-4 md:p-8 min-h-screen"> 
+
+        <div id="config-view" class="view active">
+            <header class="flex items-center justify-between mb-6 pb-4 border-b border-gray-200">
+                <div>
+                    <h1 class="text-4xl font-extrabold text-blue-600 font-poppins">Rotator</h1>
+                    <p id="current-date" class="text-lg text-gray-500 font-medium"></p>
+                </div>
+                <button type="button" id="settings-toggle-button" class="p-2 text-blue-600 rounded-full hover:bg-blue-100 focus:outline-none focus:ring-2 focus:ring-blue-500" aria-label="Toggle settings panel" aria-expanded="false">
+                    <svg class="w-8 h-8" viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+                      <path d="M5 16L3 5L8.5 10L12 4L15.5 10L21 5L19 16H5ZM19 18H5V20H19V18Z"/>
+                    </svg>
+                </button>
+            </header>
+
+            <div id="settings-box" class="hidden mb-6 p-6 bg-white rounded-xl shadow-lg border border-gray-200"> 
+                <h2 class="font-bold text-gray-700 text-lg mb-2">Instructions & Settings</h2> 
+                <p class="text-gray-600 text-sm mb-4">Tap a station number to mark it as 'Unavailable'. For Line C, you can also mark stations for 'Accommodation'.</p> 
+
+                <div class="flex items-center justify-between">
+                    <label for="haptic-toggle" class="font-medium text-sm text-gray-700 cursor-pointer">Enable Haptic Feedback</label> 
+                    <button type="button" id="haptic-toggle" class="relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 bg-blue-600" role="switch" aria-checked="true">
+                        <span class="sr-only">Enable haptic feedback</span>
+                        <span aria-hidden="true" class="pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out translate-x-5"></span>
+                    </button>
+                </div>
+            </div>
+
+            <div id="line-config-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                </div>
+
+            <footer class="sticky bottom-0 left-0 right-0 p-4 bg-white/90 backdrop-blur-sm border-t border-gray-200 md:hidden no-print"> 
+                <button id="generate-button-mobile" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-6 rounded-lg shadow-md active:scale-95 transition duration-150 flex items-center justify-center gap-2"> 
+                    Generate Schedule
+                </button>
+            </footer>
+
+            <div class="hidden md:flex justify-end mt-8 no-print">
+                <button id="generate-button-desktop" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg shadow-md active:scale-95 transition duration-150 flex items-center gap-2"> 
+                    Generate Schedule
+                </button>
+            </div>
+        </div> 
+
+        <div id="schedule-view" class="view hidden">
+            
+            <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 pb-4 border-b border-gray-200 no-print text-center sm:text-left"> 
+                <div class="mx-auto sm:mx-0"> 
+                    <h1 class="text-3xl font-bold text-blue-600 font-poppins">Rotation Schedule</h1> 
+                    <p id="schedule-date" class="text-lg text-gray-500"></p>
+                </div>
+                
+                <div class="flex items-center justify-center sm:justify-end gap-2 mt-4 sm:mt-0 flex-wrap sm:flex-nowrap"> 
+                    <button id="back-to-config-button" class="p-2 bg-gray-200 text-gray-800 rounded-full hover:bg-gray-300 transition-colors" aria-label="Back to Config">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    
+                    <button id="walker-mode-button" class="flex items-center gap-2 bg-indigo-500 text-white font-medium py-2 px-4 rounded-lg hover:bg-indigo-600 transition-colors">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M7 2a2 2 0 00-2 2v12a2 2 0 002 2h6a2 2 0 002-2V4a2 2 0 00-2-2H7zm3 14a1 1 0 100-2 1 1 0 000 2z" clip-rule="evenodd"></path></svg>
+                        Walker Mode
+                    </button>
+                    
+                    <button id="print-button" class="flex items-center gap-2 bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition-colors">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg>
+                        Print
+                    </button>
+                </div>
+            </header>
+
+            
+            <div id="print-controls" class="p-6 bg-white rounded-xl shadow-lg border border-gray-200 mb-8 no-print max-w-2xl mx-auto"> 
+              <div class="text-center">
+                <label class="flex items-center justify-center gap-2 cursor-pointer inline-flex" id="ex-view-label">
+                  <input type="checkbox" id="print-page-break-toggle" class="h-5 w-5 rounded text-blue-600 focus:ring-blue-500" aria-label="Enable Expanded View">
+                  <span class="font-semibold text-gray-700">Expanded View</span>
+                </label>
+              </div>
+            </div>
+            <div id="schedule-print-area">
+                <header class="hidden print:block">
+                    <h1>Rotations</h1>
+                    <p id="schedule-date-print"></p>
+                </header>
+                
+                
+                <div id="schedule-output-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6 mx-auto max-w-4xl"> 
+                    </div>
+            </div>
+
+        </div> 
+
+        <div id="walker-view" class="view hidden">
+            <header class="flex items-center justify-between mb-4 no-print">
+                <h1 class="text-2xl font-bold text-indigo-600">Walker Mode</h1>
+                <button id="exit-walker-mode-button" class="flex items-center gap-2 bg-gray-200 text-gray-800 font-medium py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    Exit
+                </button>
+            </header>
+
+            <div class="mb-4 no-print">
+                <label for="walker-line-select" class="block text-sm font-medium text-gray-700 mb-1">Select Line:</label>
+                <select id="walker-line-select" class="w-full p-3 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 bg-white">
+                    </select>
+            </div>
+            
+            <div class="relative no-print">
+                <div id="walker-tap-area" class="h-[60vh] md:h-[70vh] bg-gray-800 text-white rounded-xl flex flex-col items-center justify-center p-6 text-center cursor-pointer card-shadow-lg">
+                    <p id="walker-line-name" class="text-3xl md:text-5xl font-bold text-gray-400 mb-4"></p>
+                    <p id="walker-pair" class="text-7xl md:text-9xl font-extrabold mb-6"></p>
+                    <p id="walker-progress" class="text-2xl md:text-3xl font-medium text-gray-300"></p>
+D                </div>
+
+                <div id="walker-help-overlay" class="absolute inset-0 bg-black/70 backdrop-blur-sm rounded-xl flex overflow-hidden hidden cursor-pointer" aria-hidden="true">
+                     <div class="w-[15%] h-full flex flex-col items-center justify-center text-white border-r-2 border-dashed border-white/30 p-2 opacity-80">
+                        <svg class="w-8 h-8 md:w-12 md:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                        <span class="font-bold mt-2 text-sm md:text-base">BACK</span>
+                    </div>
+                     <div class="w-[85%] h-full flex flex-col items-center justify-center text-white p-2 opacity-80">
+                        <svg class="w-8 h-8 md:w-12 md:h-12" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        <span class="font-bold mt-2 text-sm md:text-base">NEXT</span>
+                    </div>
+                </div>
+            </div> 
+
+            <div class="relative flex justify-center mt-4 no-print group">
+                <button type="button" id="walker-info-button" class="p-2 text-gray-400 hover:text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500 rounded-full" aria-label="Instructions">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                    </svg>
+                </button>
+            </div>
+            
+        </div> 
+</div> 
+
+<footer class="watermark print-only"> 
+      <img src="Https://i.postimg.cc/NjHTk6Dc/file-00000000892c722fa034ca4e827a7ac8.png" alt="Amazon Rotations Logo" class="amazon-logo" onerror="this.src='https://placehold.co/120x30/CCCCCC/FFFFFF?text=Logo+Missing'" /> </footer>
+   
+    <script>
+        // --- APPLICATION LOGIC ---
+
+        // --- Constants ---
+        const ALL_LINES = ['B', 'C', 'L', 'M', 'N', 'O'];
+        const ALL_STATIONS = Array.from({ length: 20 }, (_, i) => i + 1);
+        const LINE_C_ACCOMMODATION_STATIONS = [1, 2, 3, 4, 5];
+
+        // --- Core Rotation Logic (Unchanged) ---
+        class ProductionRotation {
+            constructor() { this.stations = ALL_STATIONS; }
+            _mirrorPair(stationsToPair) { 
+                const sortedStations = [...new Set(stationsToPair)].sort((a, b) => a - b);
+                const pairs = [];
+                const n = sortedStations.length;
+                for (let i = 0; i < Math.floor(n / 2); i++) {
+                    pairs.push(`${sortedStations[i]}-${sortedStations[n - 1 - i]}`);
+                }
+                if (n % 2 !== 0) {
+                    const middleIndex = Math.floor(n / 2);
+                    pairs.push(`${sortedStations[middleIndex]}-${sortedStations[middleIndex]}`);
+                }
+                return pairs;
+            }
+            _generatePairsLineC(nonOpC, fixedC) { 
+                const pairs = [];
+                const validFixedStations = fixedC.filter(s => this.stations.includes(s));
+                validFixedStations.forEach(sFixed => pairs.push(`${sFixed}-${sFixed}`));
+                const remainingForMirror = this.stations.filter(s => !validFixedStations.includes(s) && !nonOpC.includes(s));
+                if (remainingForMirror.length > 0) pairs.push(...this._mirrorPair(remainingForMirror));
+                return pairs;
+            }
+            _generatePairsStandard(nonOpLine) { 
+                const operationalStations = this.stations.filter(s => !nonOpLine.includes(s));
+                return operationalStations.length === 0 ? [] : this._mirrorPair(operationalStations);
+            }
+            generateSchedule(config) { 
+                const scheduleData = {};
+                const dateStr = new Date().toLocaleDateString('en-US');
+                for (const lineCode of ALL_LINES) {
+                    const lineConfig = config[lineCode] || { nonOp: [], fixed: [] };
+                    const nonOp = lineConfig.nonOp || [];
+                    if (lineCode === 'C') {
+                        const fixed = lineConfig.fixed || [];
+                        scheduleData[lineCode] = this._generatePairsLineC(nonOp, fixed);
+                    } else {
+                        scheduleData[lineCode] = this._generatePairsStandard(nonOp);
+                    }
+                }
+                return { dateStr, scheduleData };
+            }
+        }
+
+        // --- Application State ---
+        const appState = { 
+            currentView: 'config', 
+            config: {}, 
+            schedule: {}, 
+            scheduleDate: '',
+            walker: { currentLine: 'B', currentIndex: 0 },
+            walkerLookup: {}, 
+            printSettings: { 
+                pageBreak: false // This is 'Expanded View'
+            },
+            hapticsEnabled: true 
+        };
+
+        // --- Utility Functions (Unchanged) ---
+        function getTodayDate() { 
+             return new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+        function triggerHaptic(ms = 60) { 
+             if (!appState.hapticsEnabled || !navigator.vibrate) return;
+             try { navigator.vibrate(ms); } catch (e) { console.warn("Haptic feedback failed:", e); }
+        }
+
+        // --- View Switching (Unchanged) ---
+        function switchView(viewId) { 
+            document.querySelectorAll('.view').forEach(view => view.classList.remove('active', 'hidden')); 
+            document.querySelectorAll('.view:not(#' + viewId + ')').forEach(view => view.classList.add('hidden')); 
+            const activeView = document.getElementById(viewId);
+            if (activeView) activeView.classList.add('active'); 
+            appState.currentView = viewId.replace('-view', '');
+            window.scrollTo(0, 0); 
+        }
+
+        // --- Render Functions ---
+
+        // Renders the station buttons (Unchanged)
+        function createStationGrid(line, type, selectedStations) {
+            let gridHtml = '';
+            const stationsToRender = (line === 'C' && type === 'fixed') ? LINE_C_ACCOMMODATION_STATIONS : ALL_STATIONS;
+            const gridClass = (line === 'C' && type === 'fixed') ? 'grid grid-cols-5 gap-2' : 'grid grid-cols-4 sm:grid-cols-5 gap-2';
+
+            stationsToRender.forEach(station => {
+                const isSelected = selectedStations.includes(station);
+                const isLineC = line === 'C';
+                const currentFixed = isLineC ? (appState.config.C?.fixed || []) : [];
+                const currentNonOp = isLineC ? (appState.config.C?.nonOp || []) : (appState.config[line]?.nonOp || []);
+                const isDisabled = (isLineC && type === 'nonOp' && currentFixed.includes(station)) ||
+                                   (isLineC && type === 'fixed' && currentNonOp.includes(station));
+                
+                const bgClass = isDisabled ? 'bg-gray-300 opacity-50 cursor-not-allowed' :
+                                isSelected ? (type === 'fixed' ? 'bg-green-500 text-white' : 'bg-red-500 text-white') :
+                                'bg-gray-100 hover:bg-gray-200';
+                
+                gridHtml += `
+                    <button 
+                        class="station-button w-full h-12 rounded-lg font-bold text-lg ${bgClass} active:scale-90 border border-gray-200"
+                        data-line="${line}"
+                        data-type="${type}"
+                        data-station="${station}"
+                        ${isDisabled ? 'disabled' : ''}
+                    >
+                        ${station}
+                    </button>
+                `;
+            });
+            return `<div class="${gridClass}">${gridHtml}</div>`;
+        }
+        
+        // Renders the configuration cards (Unchanged)
+        function renderConfigView() {
+            const grid = document.getElementById('line-config-grid');
+            grid.innerHTML = '';
+            
+            ALL_LINES.forEach(line => {
+                if (!appState.config[line]) appState.config[line] = { nonOp: [], fixed: [] };
+                const lineConfig = appState.config[line];
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200';
+                
+                let contentHtml = `<h3 class="text-xl font-bold p-4 bg-gray-50 border-b border-gray-200 text-gray-700">Line ${line}</h3><div class="p-4 space-y-4">`;
+                
+                if (line === 'C') {
+                    contentHtml += `<div><label class="block text-sm font-medium text-green-700 mb-2">Accommodation Stations</label>${createStationGrid('C', 'fixed', lineConfig.fixed)}</div>`;
+                    contentHtml += `<div><label class="block text-sm font-medium text-red-700 mb-2">Unavailable Stations</label>${createStationGrid('C', 'nonOp', lineConfig.nonOp)}</div>`;
+                } else {
+                    contentHtml += `<div><label class="block text-sm font-medium text-red-700 mb-2">Unavailable Stations</label>${createStationGrid(line, 'nonOp', lineConfig.nonOp)}</div>`;
+                }
+                contentHtml += '</div>'; 
+                card.innerHTML = contentHtml;
+                grid.appendChild(card);
+            });
+        }
+        
+        // Renders the schedule (Title changed)
+        function renderScheduleView() {
+            const grid = document.getElementById('schedule-output-grid');
+            grid.innerHTML = ''; 
+            grid.className = ''; // Reset for re-application
+            
+            // Set dates
+            document.getElementById('schedule-date').textContent = appState.scheduleDate;
+            document.getElementById('schedule-date-print').textContent = appState.scheduleDate;
+            
+            ALL_LINES.forEach(line => {
+                if (!appState.config[line]) appState.config[line] = { nonOp: [], fixed: [] };
+                const pairs = appState.schedule[line] || [];
+                const nonOp = appState.config[line].nonOp || [];
+                const fixed = appState.config[line].fixed || [];
+                
+                const card = document.createElement('div');
+                card.id = `line-card-${line}`;
+                card.className = 'bg-white rounded-xl shadow-lg overflow-hidden print-card mx-auto border border-gray-200';
+                
+                let pairsHtml = '';
+                if (pairs.length > 0) {
+                    pairsHtml = pairs.map(pair => `<div class="py-2 px-3 bg-gray-50 rounded-md text-center font-mono font-bold text-lg text-gray-700 border border-gray-200 print-pair shadow-sm">${pair}</div>`).join(''); 
+                } else {
+                     const message = nonOp.length === ALL_STATIONS.length ? "Line is fully unavailable." : "No pairs generated.";
+                     pairsHtml = `<p class="text-center text-gray-500 italic col-span-3 p-4">${message}</p>`; 
+                }
+                
+                let infoHtml = '';
+                if (nonOp.length > 0) infoHtml += `<div class="p-2 bg-red-50 text-red-800 text-sm font-medium border-b border-gray-200"><strong>Unavailable:</strong> ${nonOp.join(', ')}</div>`; 
+                if (line === 'C' && fixed.length > 0) infoHtml += `<div class="p-2 bg-green-50 text-green-800 text-sm font-medium border-b border-gray-200"><strong>Accommodations:</strong> ${fixed.join(', ')}</div>`;
+
+                // Card title now a DIV, includes hidden date span for print
+                // === FIX: Added .print-spacer div at the top ===
+                card.innerHTML = `
+                    <div class="print-spacer"></div>
+                    <div class="text-xl font-bold p-3 bg-blue-50 text-blue-800 border-b border-blue-200 text-center print-title font-poppins">
+                        <span>Line ${line}</span>
+                        <span class="hidden print-title-date">${appState.scheduleDate}</span>
+                    </div>
+                    ${infoHtml}
+                    <div class="p-4 grid grid-cols-3 gap-3"> ${pairsHtml} </div>`; 
+                grid.appendChild(card);
+            });
+            
+            grid.classList.add('grid', 'grid-cols-1', 'md:grid-cols-2', 'gap-6', 'mx-auto', 'max-w-4xl');
+            
+            updatePageBreakClass();
+        }
+
+        // Renders the walker mode view (Unchanged)
+        function renderWalkerMode() { 
+            const { currentLine, currentIndex } = appState.walker;
+            const lookup = appState.walkerLookup[currentLine];
+            const lineNameEl = document.getElementById('walker-line-name');
+            const pairEl = document.getElementById('walker-pair');
+            const progressEl = document.getElementById('walker-progress');
+            lineNameEl.textContent = `Line ${currentLine}`;
+            if (lookup && lookup.stations.length > 0) {
+                const currentStation = lookup.stations[currentIndex];
+                const partnerStation = lookup.map[currentStation];
+                pairEl.textContent = `${currentStation}-${partnerStation}`;
+                progressEl.textContent = `Station ${currentStation} (${currentIndex + 1} of ${lookup.stations.length})`;
+            } else {
+                pairEl.textContent = '---';
+                progressEl.textContent = 'No pairs for this line';
+            }
+        }
+        // Populates the walker mode line selector (Unchanged)
+        function populateWalkerSelect() { 
+             const select = document.getElementById('walker-line-select');
+             select.innerHTML = '';
+             ALL_LINES.forEach(line => select.innerHTML += `<option value="${line}">Line ${line}</option>`);
+             select.value = appState.walker.currentLine;
+        }
+
+        // --- Event Handlers ---
+        
+        // (Unchanged)
+        function handleStationClick(e) { 
+             const button = e.target.closest('.station-button');
+             if (!button || button.disabled) return;
+             triggerHaptic(40); 
+             const { line, type, station } = button.dataset;
+             const stationNum = parseInt(station);
+             if (!appState.config[line]) appState.config[line] = { nonOp: [], fixed: [] };
+             const typeConfig = appState.config[line][type];
+             const index = typeConfig.indexOf(stationNum);
+             if (index > -1) typeConfig.splice(index, 1); 
+             else typeConfig.push(stationNum); 
+             renderConfigView(); 
+        }
+        
+        // (Unchanged)
+        function handleGenerateSchedule() { 
+            triggerHaptic(120); 
+            const logic = new ProductionRotation();
+            const { dateStr, scheduleData } = logic.generateSchedule(appState.config);
+            appState.schedule = scheduleData; appState.scheduleDate = dateStr;
+            appState.walkerLookup = {}; 
+            for (const line of ALL_LINES) {
+                const pairs = scheduleData[line] || []; const lineMap = {}; const lineStations = [];
+                pairs.forEach(pair => {
+                    if (pair.includes('-')) {
+                        const [s1, s2] = pair.split('-').map(s => parseInt(s, 10));
+                        lineMap[s1] = s2; lineMap[s2] = s1; lineStations.push(s1); if (s1 !== s2) lineStations.push(s2);
+                    }
+                });
+                const uniqueStations = [...new Set(lineStations)].sort((a, b) => a - b);
+                appState.walkerLookup[line] = { map: lineMap, stations: uniqueStations };
+            }
+            renderScheduleView(); 
+            addScheduleViewListeners();
+            switchView('schedule-view');
+        }
+
+
+        // updatePageBreakClass (targets parent)
+        function updatePageBreakClass() { 
+            const addClass = appState.printSettings.pageBreak;
+            const printArea = document.getElementById('schedule-print-area');
+            if (printArea) printArea.classList.toggle('print-layout-paginated', addClass);
+        }
+        
+        // (Unchanged)
+        function handleWalkerTap(e) { 
+             const { currentLine } = appState.walker; const lookup = appState.walkerLookup[currentLine];
+             if (!lookup || lookup.stations.length === 0) return;
+             const tapArea = document.getElementById('walker-tap-area'); const rect = tapArea.getBoundingClientRect();
+             let clientX = e.type === 'touchstart' ? e.changedTouches[0].clientX : e.clientX; if (clientX === undefined) return;
+             const clickX = clientX - rect.left; const backThreshold = rect.width * 0.15;
+             let newIndex = appState.walker.currentIndex;
+             if (clickX < backThreshold) { triggerHaptic(30); newIndex = (newIndex - 1 + lookup.stations.length) % lookup.stations.length; } 
+             else { triggerHaptic(70); newIndex = (newIndex + 1) % lookup.stations.length; }
+             appState.walker.currentIndex = newIndex; renderWalkerMode();
+        }
+        
+        // (Unchanged)
+        function handleWalkerLineChange(e) { 
+            appState.walker.currentLine = e.target.value; appState.walker.currentIndex = 0; renderWalkerMode(); 
+        }
+        
+        // (Unchanged)
+        function handleSettingsToggle() { 
+            triggerHaptic(60); const settingsBox = document.getElementById('settings-box'); const button = document.getElementById('settings-toggle-button');
+            const isHidden = settingsBox.classList.toggle('hidden');
+            button.classList.toggle('bg-blue-100', !isHidden); 
+            button.setAttribute('aria-expanded', !isHidden);
+        }
+        
+        // (Unchanged)
+        function handleHapticToggle() { 
+            appState.hapticsEnabled = !appState.hapticsEnabled; const button = document.getElementById('haptic-toggle'); const circle = button.querySelector('span[aria-hidden="true"]');
+            button.classList.toggle('bg-blue-600', appState.hapticsEnabled); button.classList.toggle('bg-gray-200', !appState.hapticsEnabled);
+            circle.classList.toggle('translate-x-5', appState.hapticsEnabled); circle.classList.toggle('translate-x-0', !appState.hapticsEnabled);
+            button.setAttribute('aria-checked', appState.hapticsEnabled); triggerHaptic(60);
+        }
+        
+        // (Unchanged)
+        function showWalkerHelp() { 
+            const overlay = document.getElementById('walker-help-overlay'); if (overlay) { overlay.classList.remove('hidden'); overlay.setAttribute('aria-hidden', 'false'); }
+        }
+        
+        // (Unchanged)
+        function hideWalkerHelp() { 
+            const overlay = document.getElementById('walker-help-overlay'); if (overlay) { overlay.classList.add('hidden'); overlay.setAttribute('aria-hidden', 'true'); }
+        }
+        
+        // (Unchanged)
+        function toggleWalkerHelp() { 
+            triggerHaptic(); const overlay = document.getElementById('walker-help-overlay'); if (overlay) overlay.classList.toggle('hidden') ? hideWalkerHelp() : showWalkerHelp();
+        }
+        
+        // Hide popovers when clicking outside
+        function handleGlobalClick(e) {
+            
+            // Hide Settings Box
+            const settingsBox = document.getElementById('settings-box');
+            const settingsButton = document.getElementById('settings-toggle-button');
+            if (settingsBox && settingsButton && !settingsBox.classList.contains('hidden')) {
+                if (!settingsBox.contains(e.target) && !settingsButton.contains(e.target)) {
+                    settingsBox.classList.add('hidden');
+                    settingsButton.classList.remove('bg-blue-100');
+                    settingsButton.setAttribute('aria-expanded', 'false');
+                }
+            }
+        }
+        
+        // Function to add listeners for Schedule View
+        function addScheduleViewListeners() {
+            // Schedule View Listeners
+            document.getElementById('back-to-config-button').addEventListener('click', () => { triggerHaptic(); switchView('config-view'); });
+            document.getElementById('walker-mode-button').addEventListener('click', () => { 
+                triggerHaptic(); 
+                populateWalkerSelect(); 
+                renderWalkerMode(); 
+                addWalkerModeListeners(); // Add listeners for the walker view
+                switchView('walker-view'); 
+            });
+            document.getElementById('print-button').addEventListener('click', () => { triggerHaptic(); window.print(); });
+            document.getElementById('print-page-break-toggle').addEventListener('change', (e) => { 
+                appState.printSettings.pageBreak = e.target.checked; 
+                updatePageBreakClass(); 
+            });
+        }
+        
+        // Function to add listeners for Walker View
+        function addWalkerModeListeners() {
+            document.getElementById('exit-walker-mode-button').addEventListener('click', () => { triggerHaptic(); switchView('schedule-view'); });
+            
+            const walkerTapArea = document.getElementById('walker-tap-area');
+            // Remove old listeners to prevent stacking
+            walkerTapArea.replaceWith(walkerTapArea.cloneNode(true)); // Simple way to remove all listeners
+            document.getElementById('walker-tap-area').addEventListener('click', handleWalkerTap);
+            document.getElementById('walker-tap-area').addEventListener('touchstart', (e) => { e.preventDefault(); handleWalkerTap(e); }, { passive: false });
+            
+            document.getElementById('walker-line-select').addEventListener('change', handleWalkerLineChange);
+            
+            const walkerInfoBtn = document.getElementById('walker-info-button');
+            walkerInfoBtn.replaceWith(walkerInfoBtn.cloneNode(true)); // Remove old listener
+            document.getElementById('walker-info-button').addEventListener('click', toggleWalkerHelp);
+            
+            const walkerOverlay = document.getElementById('walker-help-overlay');
+            walkerOverlay.replaceWith(walkerOverlay.cloneNode(true)); // Remove old listener
+            document.getElementById('walker-help-overlay').addEventListener('click', () => { triggerHaptic(); hideWalkerHelp(); });
+        }
+
+
+        // --- Initialization ---
+        function init() {
+             try {
+                // Set date, init config, render config view
+                document.getElementById('current-date').textContent = getTodayDate();
+                ALL_LINES.forEach(line => appState.config[line] = { nonOp: [], fixed: [] });
+                renderConfigView(); 
+                
+                // Config View Listeners
+                document.getElementById('settings-toggle-button').addEventListener('click', handleSettingsToggle); 
+                document.getElementById('line-config-grid').addEventListener('click', handleStationClick);
+                document.getElementById('generate-button-mobile').addEventListener('click', handleGenerateSchedule);
+                document.getElementById('generate-button-desktop').addEventListener('click', handleGenerateSchedule);
+                document.getElementById('haptic-toggle').addEventListener('click', handleHapticToggle);
+                
+                const hapticLabel = document.getElementById('haptic-toggle').previousElementSibling;
+                if (hapticLabel) {
+                    hapticLabel.addEventListener('click', handleHapticToggle); 
+                }
+
+                // Global click listener
+                document.addEventListener('click', handleGlobalClick);
+
+             } catch (e) {
+                console.error("Error during app initialization:", e);
+                document.body.innerHTML = `<div style="padding: 20px; text-align: center; font-family: sans-serif;">
+                    <h1>Application Error</h1><p>Something went wrong.</p><p>Error: ${e.message}</p>
+                </div>`;
+             }
+        }
+
+        // Run the app
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+
+</body>
+</html>
+
+
+
